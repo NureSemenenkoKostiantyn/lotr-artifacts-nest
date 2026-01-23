@@ -1,34 +1,60 @@
-version: '3.9'
+version: "3.9"
 services:
-  nestjs-mongo-sample:
-    build: .
+  nestjs:
+    build: ./nest
     restart: on-failure
     ports:
-      - '7777:7777'
+      - "7777:7777"
     depends_on:
       mongo:
         condition: service_healthy
-    networks:
-      - default
     environment:
       - HOST=0.0.0.0
       - PORT=7777
       - MONGO_ADDRESS=mongodb://mongo:27017/lotr
+      - ARTIFACTS_SERVICE_URL=http://spring:8080
 
   mongo:
     image: mongo:8.0.4
     ports:
-      - '27019:27017'
+      - "27019:27017"
     volumes:
-      - ./docker/data/mongo/db:/data/db
-    networks:
-      - default
+      - mongo_data:/data/db
     healthcheck:
-      test: ['CMD', 'mongosh', '--eval', "db.runCommand('ping').ok"]
+      test: ["CMD", "mongosh", "--eval", "db.runCommand('ping').ok"]
       interval: 10s
       timeout: 5s
       retries: 5
 
-networks:
-  default:
-    driver: bridge
+  spring:
+    build: ./spring
+    restart: on-failure
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      - "SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/lotr"
+      - "SPRING_DATASOURCE_USERNAME=eru_iluvatar"
+      - "SPRING_DATASOURCE_PASSWORD=aragorn"
+
+  postgres:
+    image: "postgres:latest"
+    environment:
+      - "POSTGRES_DB=lotr"
+      - "POSTGRES_PASSWORD=aragorn"
+      - "POSTGRES_USER=eru_iluvatar"
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U eru_iluvatar -d lotr"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  mongo_data:
+  postgres_data:
